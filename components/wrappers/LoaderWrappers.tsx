@@ -1,9 +1,6 @@
 "use client"
 import { createContext, ReactNode, useContext, useState } from "react";
-import Lottie from "lottie-react"
-
-import TractorAnimation from "@/assets/lottie_animations/tractor.json"
-import { Backdrop } from "@mui/material";
+import { Loader2 } from "lucide-react";
 
 // Create a context
 const LoadingContext = createContext({
@@ -17,21 +14,19 @@ export const LoadingProvider = ({ children }: { children: ReactNode }) => {
 
     return (
         <LoadingContext.Provider value={{ isLoading, setLoading }}>
-            <Backdrop
-                sx={{ color: "#fff", zIndex: (theme) => theme.zIndex.drawer + 1 }}
-                open={isLoading}
-                onClick={e=>{e.stopPropagation()}}
-            >
-                <div className="w-64 h-64">
-                    <Lottie
-                        //   lottieRef={lottieRef}
-                        animationData={TractorAnimation}
-                        loop={true}
-                        autoplay={true}
-                        style={{ width: "100%", height: "100%" }}
-                    />
+            {isLoading && (
+                <div
+                    role="status"
+                    aria-live="polite"
+                    aria-label="Loading"
+                    className="fixed inset-0 z-[1201] flex items-center justify-center bg-transparent"
+                    onClick={(e) => {
+                        e.stopPropagation();
+                    }}
+                >
+                    <Loader2 className="h-10 w-10 animate-spin text-[#E31B23]" />
                 </div>
-            </Backdrop>
+            )}
             {children}
         </LoadingContext.Provider>
     );

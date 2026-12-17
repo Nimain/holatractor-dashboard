@@ -63,7 +63,10 @@ export const FleetOverview: React.FC<FleetOverviewProps> = ({
     };
 
     fetchFleet();
-    const interval = setInterval(fetchFleet, 15000);
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      fetchFleet();
+    }, 15000);
     return () => {
       isMounted = false;
       clearInterval(interval);

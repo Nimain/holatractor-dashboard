@@ -62,20 +62,43 @@ export default function SubscriptionsPage({ embedded = false }: SubscriptionsPag
     if (role === "dealer") queryParam = "?for_dealer=true";
 
     try {
-      const localRes = await axios.get(`/api/subscription${queryParam}`, { timeout: 5000 });
-      if (Array.isArray(localRes.data)) {
-        setSubscriptions(localRes.data);
-        return;
+      try {
+        const localRes = await axios.get(`/api/subscription${queryParam}`, {
+          timeout: 30000,
+          headers: access_token ? { Authorization: `Bearer ${access_token}` } : {},
+        });
+        const localList = Array.isArray(localRes.data)
+          ? localRes.data
+          : Array.isArray(localRes.data?.data)
+          ? localRes.data.data
+          : Array.isArray(localRes.data?.subscriptions)
+          ? localRes.data.subscriptions
+          : Array.isArray(localRes.data?.plans)
+          ? localRes.data.plans
+          : null;
+        if (localList) {
+          setSubscriptions(localList);
+          return;
+        }
+      } catch (localErr) {
+        console.warn("Local /api/subscription failed, falling back:", localErr);
       }
-    } catch {}
 
-    // Fallback to FastAPI
-    try {
+      // Fallback to FastAPI
       const res = await renderInstance.get(`/subscription${queryParam}`);
-      const list = Array.isArray(res.data) ? res.data : [];
+      const list = Array.isArray(res.data)
+        ? res.data
+        : Array.isArray(res.data?.data)
+        ? res.data.data
+        : Array.isArray(res.data?.subscriptions)
+        ? res.data.subscriptions
+        : Array.isArray(res.data?.plans)
+        ? res.data.plans
+        : [];
       setSubscriptions(list);
     } catch (err: any) {
       console.error("Failed to fetch subscriptions:", err);
+      errorMessage("Failed to load subscription plans");
     } finally {
       setFetchSubscriptions(false);
     }
@@ -120,7 +143,7 @@ export default function SubscriptionsPage({ embedded = false }: SubscriptionsPag
     try {
       await axios.delete(`/api/subscription/${id}`, {
         headers: { Authorization: `Bearer ${access_token}` },
-        timeout: 5000,
+        timeout: 30000,
       });
       deleted = true;
     } catch {
@@ -149,7 +172,7 @@ export default function SubscriptionsPage({ embedded = false }: SubscriptionsPag
   const dealerCount = subscriptions.filter((s) => s.for_dealer).length;
 
   return (
-    <div className={embedded ? "w-full" : "container mx-auto px-4 py-6"}>
+    <div className={embedded ? "w-full" : "w-full max-w-7xl mx-auto px-2 sm:px-4 py-6 pb-12"}>
       {/* Top Banner & Control Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
@@ -233,19 +256,19 @@ export default function SubscriptionsPage({ embedded = false }: SubscriptionsPag
           </Button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {subscriptions.map((sub) => {
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch w-full">
+          {subscriptions.map((sub, index) => {
             const disc = Number(sub.discount_cost) || 0;
             const act = Number(sub.actual_cost) || disc;
             const savings = act > disc ? Math.round(((act - disc) / act) * 100) : 0;
 
             return (
               <Card
-                key={sub.id}
-                className="group relative flex flex-col bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden"
+                key={sub.id || `${sub.name}-${index}`}
+                className="group relative flex flex-col h-full min-h-0 bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-xl transition-all duration-300"
               >
                 {/* Top Role & Tier Bar */}
-                <div className="p-5 pb-3 flex items-start justify-between gap-2 border-b border-slate-100 bg-slate-50/50">
+                <div className="p-5 pb-3 flex items-start justify-between gap-2 border-b border-slate-100 bg-slate-50/50 rounded-t-2xl">
                   <div>
                     <h3 className="font-extrabold text-slate-900 text-lg group-hover:text-emerald-600 transition-colors">
                       {sub.name}

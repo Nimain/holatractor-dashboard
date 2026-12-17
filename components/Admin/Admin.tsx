@@ -50,7 +50,27 @@ const AdminSection = () => {
                 } catch {}
             }
 
-            setUsers(adminList)
+            const normalizeAdmin = (item: any): UserProfile => {
+                const u = item?.user && typeof item.user === "object" ? item.user : item || {}
+                return {
+                    ...item,
+                    id: String(item?.id || u?.id || ""),
+                    createdAt: item?.createdAt || u?.createdAt || "",
+                    updatedAt: item?.updatedAt || u?.updatedAt || "",
+                    user: {
+                        ...u,
+                        id: String(u?.id || item?.id || ""),
+                        first_name: String(u?.first_name || "Admin"),
+                        middle_name: String(u?.middle_name || ""),
+                        last_name: String(u?.last_name || ""),
+                        email: String(u?.email || ""),
+                        image: typeof u?.image === "string" && u.image.trim() ? u.image : "",
+                        emailVerified: Boolean(u?.emailVerified ?? false),
+                    },
+                } as UserProfile
+            }
+
+            setUsers(adminList.filter(Boolean).map(normalizeAdmin))
         } catch (err) {
             console.error("Error fetching admin list:", err)
         } finally {
@@ -62,7 +82,8 @@ const AdminSection = () => {
         fetchAllUsers()
     }, [])
 
-    const formatDate = (date: string | Date): string => {
+    const formatDate = (date: string | Date | null | undefined): string => {
+        if (!date) return "N/A";
         const options: Intl.DateTimeFormatOptions = {
             year: "numeric",
             month: "short",
@@ -72,17 +93,20 @@ const AdminSection = () => {
         };
 
         const dateObj = typeof date === "string" ? new Date(date) : date;
+        if (isNaN(dateObj.getTime())) return "N/A";
 
         return dateObj.toLocaleDateString(undefined, options);
     };
 
-    const formatDateMobile = (date: string | Date): string => {
+    const formatDateMobile = (date: string | Date | null | undefined): string => {
+        if (!date) return "N/A";
         const options: Intl.DateTimeFormatOptions = {
             month: "short",
             day: "numeric",
         };
 
         const dateObj = typeof date === "string" ? new Date(date) : date;
+        if (isNaN(dateObj.getTime())) return "N/A";
 
         return dateObj.toLocaleDateString(undefined, options);
     };
@@ -228,10 +252,13 @@ const AdminSection = () => {
                                 unoptimized={true} />
                         </div> :
                             users.map((details, index) => {
-                                const name = `${details.user.first_name} ${details.user.middle_name ? details.user.middle_name + ' ' : ''}${details.user.last_name}`
-                                const firstName = details.user.first_name
-                                const email = details.user.email
-                                const isActive = details.user.emailVerified
+                                const u: any = details?.user || details || {}
+                                const firstName = String(u.first_name || 'Admin')
+                                const email = String(u.email || '')
+                                const isActive = Boolean(u.emailVerified)
+                                const shortEmail = email.length > 8 ? `${email.slice(0, 8)}...` : (email || 'N/A')
+                                const createdLabel = formatDate(details?.createdAt)
+                                const updatedLabel = formatDate(details?.updatedAt)
                                 
                                 return (
                                     <div key={index} className='w-full'>
@@ -304,21 +331,21 @@ const AdminSection = () => {
                                             </p>
 
                                             <p className={`transition ${index === mailHover ? 'w-fit' : 'min-w-[120px] xl:w-[140px] truncate'}`}>
-                                                {mailHover === index ? details.user.email : `${details.user.email.slice(0, 8)}...`}
+                                                {mailHover === index ? (email || 'N/A') : shortEmail}
                                             </p>
 
-                                            <div className={`px-3 text-sm py-1.5 ${details.user.emailVerified ? 'text-[#3e875e]' : 'text-red-400'} bg-[#dfe4e2] text-center min-w-[120px] xl:w-[140px] rounded-full`}>
+                                            <div className={`px-3 text-sm py-1.5 ${isActive ? 'text-[#3e875e]' : 'text-red-400'} bg-[#dfe4e2] text-center min-w-[120px] xl:w-[140px] rounded-full`}>
                                                 {
-                                                    details.user.emailVerified ?
+                                                    isActive ?
                                                         'Yes'
                                                         :
                                                         'No'
                                                 }
                                             </div>
 
-                                            <p className={`px-3 text-sm py-1.5 ${details.user.emailVerified ? 'text-[#3e875e]' : 'text-red-400'} bg-[#dfe4e2] text-center min-w-[120px] xl:w-[140px] rounded-full`}>
+                                            <p className={`px-3 text-sm py-1.5 ${isActive ? 'text-[#3e875e]' : 'text-red-400'} bg-[#dfe4e2] text-center min-w-[120px] xl:w-[140px] rounded-full`}>
                                                 {
-                                                    details.user.emailVerified ?
+                                                    isActive ?
                                                         'Active'
                                                         :
                                                         'Inactive'
@@ -326,11 +353,11 @@ const AdminSection = () => {
                                             </p>
 
                                             <p className='min-w-[150px] xl:w-[180px]'>
-                                                {mailHover === index ? formatDate(details.createdAt) : `${formatDate(details.createdAt).slice(0, 12)}...`}
+                                                {mailHover === index ? createdLabel : (createdLabel.length > 12 ? `${createdLabel.slice(0, 12)}...` : createdLabel)}
                                             </p>
 
                                             <p className='min-w-[150px] xl:w-[180px]'>
-                                                {mailHover === index ? formatDate(details.updatedAt) : `${formatDate(details.updatedAt).slice(0, 12)}...`}
+                                                {mailHover === index ? updatedLabel : (updatedLabel.length > 12 ? `${updatedLabel.slice(0, 12)}...` : updatedLabel)}
                                             </p>
 
                                         </div>

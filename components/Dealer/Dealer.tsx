@@ -466,19 +466,25 @@ const DealerSection = () => {
     else setLoading(true);
 
     try {
-      const res = await axios.get("/api/dealer", { timeout: 8000 });
+      const token = getAuthToken() || "";
+      const res = await axios.get("/api/dealer", {
+        timeout: 15000,
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
       let list: DealerItem[] = [];
 
       if (Array.isArray(res.data)) {
         list = res.data;
       } else if (res.data?.dealers && Array.isArray(res.data.dealers)) {
         list = res.data.dealers;
+      } else if (res.data?.data && Array.isArray(res.data.data)) {
+        list = res.data.data;
       }
 
       setAllDealers(list);
     } catch (err) {
       console.error("Error fetching dealer list:", err);
-      errorMessage("Failed to load dealers from FastAPI");
+      errorMessage("Failed to load dealers");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -572,13 +578,6 @@ const DealerSection = () => {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
           <div>
             <div className="flex items-center gap-2 mb-2 flex-wrap">
-              <span className="px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-blue-500/20 text-blue-300 border border-blue-400/30 flex items-center gap-1.5">
-                <Store size={13} />
-                FastAPI Direct Integration
-              </span>
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/10 text-slate-200 border border-white/15">
-                PostgreSQL Live Sync
-              </span>
               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30">
                 Machinery & Equipment Network
               </span>
@@ -587,7 +586,7 @@ const DealerSection = () => {
               Dealers Directory & Franchises
             </h1>
             <p className="text-blue-100/70 text-sm mt-1 max-w-xl">
-              Manage commercial machinery dealerships, equipment franchises, and verified partners across {stats.total} accounts with live FastAPI synchronization.
+              Manage commercial machinery dealerships, equipment franchises, and verified partners across {stats.total} accounts.
             </p>
           </div>
 

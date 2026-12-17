@@ -2,6 +2,16 @@
 const nextConfig = {
   reactStrictMode: true,
   distDir: '.next',
+  experimental: {
+    optimizePackageImports: [
+      'lucide-react',
+      '@mui/icons-material',
+      '@mui/material',
+      'date-fns',
+      'recharts',
+      'react-icons',
+    ],
+  },
   eslint: {
     ignoreDuringBuilds: true,
   },
@@ -49,6 +59,14 @@ const nextConfig = {
       {
         protocol: "https",
         hostname: "wallpapercave.com",
+      },
+      {
+        protocol: "https",
+        hostname: "holatractor-media-prod.s3.amazonaws.com",
+      },
+      {
+        protocol: "https",
+        hostname: "holatractor-media-prod.s3.us-east-1.amazonaws.com",
       },
       {
         protocol: "https",

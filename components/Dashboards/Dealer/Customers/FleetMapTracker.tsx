@@ -68,9 +68,14 @@ export default function FleetMapTracker({
 
     const existingScript = document.getElementById("google-maps-fleet-script");
     if (existingScript) {
-      existingScript.addEventListener("load", () => setMapLoaded(true));
-      existingScript.addEventListener("error", () => setMapError(true));
-      return;
+      const handleLoad = () => setMapLoaded(true);
+      const handleError = () => setMapError(true);
+      existingScript.addEventListener("load", handleLoad, { once: true });
+      existingScript.addEventListener("error", handleError, { once: true });
+      return () => {
+        existingScript.removeEventListener("load", handleLoad);
+        existingScript.removeEventListener("error", handleError);
+      };
     }
 
     const script = document.createElement("script");

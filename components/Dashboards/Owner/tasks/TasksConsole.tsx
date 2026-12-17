@@ -69,7 +69,10 @@ export default function TasksConsole() {
   useEffect(() => {
     setCurrency(detectUserCurrency());
     loadTasks();
-    const interval = setInterval(loadTasks, 15000);
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      loadTasks();
+    }, 15000);
     return () => clearInterval(interval);
   }, [ownerId]);
 

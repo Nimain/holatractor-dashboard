@@ -341,7 +341,7 @@ const loadGoogleMapsScript = (callback: () => void) => {
         clearInterval(checkInterval)
         callback()
       }
-    })
+    }, { once: true })
     return
   }
 

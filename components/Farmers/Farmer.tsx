@@ -640,20 +640,11 @@ const FarmerSection = () => {
 
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
           <div>
-            <div className="flex items-center gap-2 mb-2">
-              <span className="px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 flex items-center gap-1.5">
-                <Sprout size={13} />
-                FastAPI Direct Integration
-              </span>
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/10 text-slate-200 border border-white/15">
-                PostgreSQL Live Sync
-              </span>
-            </div>
             <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight">
               Farmers Directory & Management
             </h1>
             <p className="text-emerald-100/70 text-sm mt-1 max-w-xl">
-              Real-time synchronization across {stats.total.toLocaleString()} registered farmers with instant FastAPI live query support.
+              Real-time synchronization across {stats.total.toLocaleString()} registered farmers.
             </p>
           </div>
 

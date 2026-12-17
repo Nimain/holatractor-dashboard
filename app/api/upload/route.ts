@@ -9,8 +9,8 @@ export const dynamic = "force-dynamic";
 function getAwsCredentials() {
   let accessKeyId = process.env.AWS_ACCESS_KEY_ID;
   let secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY;
-  let region = process.env.AWS_REGION || "us-west-2";
-  let bucketName = process.env.AWS_S3_BUCKET_NAME || "holadashboard";
+  let region = process.env.AWS_REGION || "us-east-1";
+  let bucketName = process.env.AWS_S3_BUCKET_NAME || "holatractor-media-prod";
 
   if (!accessKeyId || !secretAccessKey) {
     try {
@@ -104,7 +104,7 @@ export async function POST(req: NextRequest) {
 
     await s3Client.send(command);
 
-    const fileUrl = `https://${bucketName}.s3.amazonaws.com/${uniqueFileName}`;
+    const fileUrl = `https://${bucketName}.s3.${region}.amazonaws.com/${uniqueFileName}`;
     console.log("✅ Successfully uploaded to S3:", fileUrl);
 
     return NextResponse.json({ success: true, url: fileUrl }, { status: 200 });

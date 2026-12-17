@@ -17,7 +17,15 @@ const FASTAPI_CANDIDATES = Array.from(
 
 const OPERATOR_ROLE_ID = "cm8d2c7d5009em167zmd08dsj";
 
-async function fetchFromFastAPI(endpoint: string, headers: any, timeout = 5000) {
+function extractOperatorList(payload: any): any[] {
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.operators)) return payload.operators;
+  if (Array.isArray(payload?.data)) return payload.data;
+  if (Array.isArray(payload?.items)) return payload.items;
+  return [];
+}
+
+async function fetchFromFastAPI(endpoint: string, headers: any, timeout = 2500) {
   for (const base of FASTAPI_CANDIDATES) {
     try {
       const res = await axios.get(`${base}${endpoint}`, { headers, timeout });
@@ -73,16 +81,17 @@ export async function GET(request: NextRequest) {
 
     let operators: any[] = [];
 
-    // 1. Try FastAPI candidates first
-    let fastApiResult = await fetchFromFastAPI("/api/v1/admin/operators", headers, 5000);
-    if (!fastApiResult || !Array.isArray(fastApiResult.data) || fastApiResult.data.length === 0) {
-      fastApiResult = await fetchFromFastAPI("/admin/operators", headers, 5000);
-    }
-    if (!fastApiResult || !Array.isArray(fastApiResult.data) || fastApiResult.data.length === 0) {
-      fastApiResult = await fetchFromFastAPI("/operators", headers, 5000);
-    }
-    if (fastApiResult && Array.isArray(fastApiResult.data) && fastApiResult.data.length > 0) {
-      operators = fastApiResult.data;
+    // 1. Try FastAPI candidates in parallel with a short timeout so slow/unreachable endpoints don't stall the request
+    const fastApiEndpoints = ["/api/v1/admin/operators", "/admin/operators", "/operators"];
+    const fastApiResults = await Promise.all(
+      fastApiEndpoints.map((ep) => fetchFromFastAPI(ep, headers, 2500))
+    );
+    for (const result of fastApiResults) {
+      const list = extractOperatorList(result?.data);
+      if (list.length > 0) {
+        operators = list;
+        break;
+      }
     }
 
     // 2. Direct PostgreSQL fallback if FastAPI returned nothing

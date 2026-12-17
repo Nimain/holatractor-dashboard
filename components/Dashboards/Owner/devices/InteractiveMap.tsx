@@ -72,8 +72,11 @@ export default function InteractiveMap({
 
     const existingScript = document.getElementById("google-maps-script")
     if (existingScript) {
-      existingScript.addEventListener("load", () => setGoogleMapsLoaded(true))
-      return
+      const handleLoad = () => setGoogleMapsLoaded(true)
+      existingScript.addEventListener("load", handleLoad, { once: true })
+      return () => {
+        existingScript.removeEventListener("load", handleLoad)
+      }
     }
 
     const script = document.createElement("script")

@@ -464,19 +464,25 @@ const AgentSection = () => {
     else setLoading(true);
 
     try {
-      const res = await axios.get("/api/agent", { timeout: 8000 });
+      const token = getAuthToken() || "";
+      const res = await axios.get("/api/agent", {
+        timeout: 15000,
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
       let list: AgentItem[] = [];
 
       if (Array.isArray(res.data)) {
         list = res.data;
       } else if (res.data?.agents && Array.isArray(res.data.agents)) {
         list = res.data.agents;
+      } else if (res.data?.data && Array.isArray(res.data.data)) {
+        list = res.data.data;
       }
 
       setAllAgents(list);
     } catch (err) {
       console.error("Error fetching agent list:", err);
-      errorMessage("Failed to load agents from FastAPI");
+      errorMessage("Failed to load agents");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -569,20 +575,11 @@ const AgentSection = () => {
 
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
           <div>
-            <div className="flex items-center gap-2 mb-2">
-              <span className="px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 flex items-center gap-1.5">
-                <Headphones size={13} />
-                FastAPI Direct Integration
-              </span>
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/10 text-slate-200 border border-white/15">
-                PostgreSQL Live Sync
-              </span>
-            </div>
             <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight">
               Agents Directory & Network
             </h1>
             <p className="text-indigo-100/70 text-sm mt-1 max-w-xl">
-              Real-time synchronization across {stats.total} registered field agents with instant FastAPI query and verification.
+              Real-time synchronization across {stats.total} registered field agents.
             </p>
           </div>
 

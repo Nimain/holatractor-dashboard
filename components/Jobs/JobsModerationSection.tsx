@@ -19,7 +19,9 @@ import {
   X,
   Trash2,
   Sparkles,
+  Plus,
 } from "lucide-react";
+import { getAuthToken } from "@/utils/auth/clientAuth";
 import { jobsTranslations, type TranslationDict } from "./JobsTranslations";
 
 interface JobItem {
@@ -109,6 +111,112 @@ export default function JobsModerationSection() {
   const [deactivationReason, setDeactivationReason] = useState<string>("");
   const [actionLoading, setActionLoading] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Create Job Modal state
+  const [createOpen, setCreateOpen] = useState<boolean>(false);
+  const [creatingJob, setCreatingJob] = useState<boolean>(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [newJob, setNewJob] = useState({
+    heading: "",
+    operation: "",
+    machinery: "",
+    machinery_specs: "",
+    category: "tillage",
+    crop: "",
+    hectares: "",
+    location_name: "",
+    description: "",
+    budget_type: "Precio Fijo por Labor",
+    experience_level: "Experto (3+ años con Piloto Automático)",
+    rate_per_job: "",
+    rate_per_hour: "",
+    rate_per_month: "",
+    tags: "",
+    urgent: false,
+    rtk: true,
+  });
+
+  const handleCreateJob = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreateError(null);
+    if (
+      !newJob.operation.trim() ||
+      !newJob.machinery.trim() ||
+      !newJob.crop.trim() ||
+      !newJob.location_name.trim() ||
+      !newJob.description.trim()
+    ) {
+      setCreateError(
+        langKey === "en"
+          ? "Please fill all required fields."
+          : "Por favor completa todos los campos obligatorios."
+      );
+      return;
+    }
+
+    setCreatingJob(true);
+    try {
+      const token = getAuthToken() || "";
+      const res = await axios.post(
+        "/api/jobs",
+        {
+          ...newJob,
+          hectares: Number(newJob.hectares) || 0,
+          rate_per_job: Number(newJob.rate_per_job) || 0,
+          rate_per_hour: Number(newJob.rate_per_hour) || 0,
+          rate_per_month: Number(newJob.rate_per_month) || 0,
+          tags: newJob.tags
+            .split(",")
+            .map((tag) => tag.trim())
+            .filter(Boolean),
+        },
+        {
+          timeout: 20000,
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        }
+      );
+
+      if (res.data?.success || res.status === 201) {
+        showToast(
+          langKey === "en"
+            ? "Job posting created successfully."
+            : "Publicación de trabajo creada exitosamente."
+        );
+        setCreateOpen(false);
+        setNewJob({
+          heading: "",
+          operation: "",
+          machinery: "",
+          machinery_specs: "",
+          category: "tillage",
+          crop: "",
+          hectares: "",
+          location_name: "",
+          description: "",
+          budget_type: "Precio Fijo por Labor",
+          experience_level: "Experto (3+ años con Piloto Automático)",
+          rate_per_job: "",
+          rate_per_hour: "",
+          rate_per_month: "",
+          tags: "",
+          urgent: false,
+          rtk: true,
+        });
+        fetchJobs();
+      } else {
+        setCreateError(res.data?.error || "Failed to create job posting");
+      }
+    } catch (err: any) {
+      setCreateError(
+        err?.response?.data?.error ||
+          err?.response?.data?.detail ||
+          err?.message ||
+          "Failed to create job posting"
+      );
+    } finally {
+      setCreatingJob(false);
+    }
+  };
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -234,7 +342,6 @@ export default function JobsModerationSection() {
             <span className="px-3 py-1 bg-red-100 text-red-800 text-xs font-bold rounded-full uppercase tracking-wider">
               {t.headerBadge}
             </span>
-            <span className="text-xs text-gray-500 font-medium">{t.liveDb}</span>
           </div>
           <h1 className="text-2xl font-black text-gray-900 mt-2 flex items-center gap-2">
             <ShieldAlert className="w-7 h-7 text-red-600" />
@@ -243,14 +350,27 @@ export default function JobsModerationSection() {
           <p className="text-sm text-gray-600 mt-1 max-w-4xl">{t.subtitle}</p>
         </div>
 
-        <button
-          onClick={fetchJobs}
-          disabled={loading}
-          className="flex items-center gap-2 px-4 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-800 font-semibold rounded-xl text-sm transition-colors border border-gray-300 self-start md:self-center"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-red-600" : ""}`} />
-          {t.refresh}
-        </button>
+        <div className="flex items-center gap-2.5 self-start md:self-center flex-wrap">
+          <button
+            type="button"
+            onClick={() => {
+              setCreateError(null);
+              setCreateOpen(true);
+            }}
+            className="flex items-center gap-2 px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-xl text-sm transition-colors shadow-sm"
+          >
+            <Plus className="w-4 h-4" />
+            {langKey === "en" ? "Create Job" : "Crear Trabajo"}
+          </button>
+          <button
+            onClick={fetchJobs}
+            disabled={loading}
+            className="flex items-center gap-2 px-4 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-800 font-semibold rounded-xl text-sm transition-colors border border-gray-300"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-red-600" : ""}`} />
+            {t.refresh}
+          </button>
+        </div>
       </div>
 
       {/* KPI Metric Cards */}
@@ -911,6 +1031,277 @@ export default function JobsModerationSection() {
                 </button>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Create Job Modal */}
+      {createOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-gray-200 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-4 pb-4 border-b border-gray-100">
+              <div>
+                <h2 className="text-lg font-black text-gray-900 flex items-center gap-2">
+                  <Briefcase className="w-5 h-5 text-red-600" />
+                  {langKey === "en" ? "Create New Job Posting" : "Crear Nueva Publicación de Trabajo"}
+                </h2>
+                <p className="text-xs text-gray-500 mt-1">
+                  {langKey === "en"
+                    ? "Publish an operator job posting directly from the Admin dashboard."
+                    : "Publica una oferta para operadores directamente desde el panel de Admin."}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCreateOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateJob} className="space-y-4 mt-4">
+              {createError && (
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
+                  {createError}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-bold text-gray-700 mb-1">
+                    {langKey === "en" ? "Job Heading (optional)" : "Título del Trabajo (opcional)"}
+                  </label>
+                  <input
+                    type="text"
+                    value={newJob.heading}
+                    onChange={(e) => setNewJob({ ...newJob, heading: e.target.value })}
+                    placeholder={langKey === "en" ? "e.g. Precision Seeding - John Deere 8R" : "ej. Siembra de Precisión - John Deere 8R"}
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/30"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">
+                    {langKey === "en" ? "Operation *" : "Operación *"}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={newJob.operation}
+                    onChange={(e) => setNewJob({ ...newJob, operation: e.target.value })}
+                    placeholder={langKey === "en" ? "e.g. Precision Tillage" : "ej. Labranza de Precisión"}
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/30"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">
+                    {langKey === "en" ? "Category" : "Categoría"}
+                  </label>
+                  <select
+                    value={newJob.category}
+                    onChange={(e) => setNewJob({ ...newJob, category: e.target.value })}
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-red-500/30"
+                  >
+                    <option value="tillage">Tillage</option>
+                    <option value="seeding">Seeding</option>
+                    <option value="spraying">Spraying</option>
+                    <option value="harvest">Harvest</option>
+                    <option value="drone">Drone</option>
+                    <option value="transportation">Transportation</option>
+                    <option value="season">Season</option>
+                    <option value="special">Special</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">
+                    {langKey === "en" ? "Machinery *" : "Maquinaria *"}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={newJob.machinery}
+                    onChange={(e) => setNewJob({ ...newJob, machinery: e.target.value })}
+                    placeholder="e.g. John Deere 8R 410"
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/30"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">
+                    {langKey === "en" ? "Machinery Specs" : "Especificaciones"}
+                  </label>
+                  <input
+                    type="text"
+                    value={newJob.machinery_specs}
+                    onChange={(e) => setNewJob({ ...newJob, machinery_specs: e.target.value })}
+                    placeholder="e.g. 410 HP, RTK Autopilot"
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/30"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">
+                    {langKey === "en" ? "Crop *" : "Cultivo *"}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={newJob.crop}
+                    onChange={(e) => setNewJob({ ...newJob, crop: e.target.value })}
+                    placeholder={langKey === "en" ? "e.g. Soybean" : "ej. Soya"}
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/30"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">
+                    {langKey === "en" ? "Hectares" : "Hectáreas"}
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.1"
+                    value={newJob.hectares}
+                    onChange={(e) => setNewJob({ ...newJob, hectares: e.target.value })}
+                    placeholder="0"
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/30"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-bold text-gray-700 mb-1">
+                    {langKey === "en" ? "Location *" : "Ubicación *"}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={newJob.location_name}
+                    onChange={(e) => setNewJob({ ...newJob, location_name: e.target.value })}
+                    placeholder="e.g. Santa Cruz, Bolivia"
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/30"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">
+                    {langKey === "en" ? "Rate / Job ($)" : "Tarifa / Trabajo ($)"}
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={newJob.rate_per_job}
+                    onChange={(e) => setNewJob({ ...newJob, rate_per_job: e.target.value })}
+                    placeholder="0"
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/30"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">
+                    {langKey === "en" ? "Rate / Hour ($)" : "Tarifa / Hora ($)"}
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={newJob.rate_per_hour}
+                    onChange={(e) => setNewJob({ ...newJob, rate_per_hour: e.target.value })}
+                    placeholder="0"
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/30"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">
+                    {langKey === "en" ? "Rate / Month ($)" : "Tarifa / Mes ($)"}
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={newJob.rate_per_month}
+                    onChange={(e) => setNewJob({ ...newJob, rate_per_month: e.target.value })}
+                    placeholder="0"
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/30"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">
+                    {langKey === "en" ? "Tags (comma-separated)" : "Etiquetas (separadas por coma)"}
+                  </label>
+                  <input
+                    type="text"
+                    value={newJob.tags}
+                    onChange={(e) => setNewJob({ ...newJob, tags: e.target.value })}
+                    placeholder="RTK, Night Shift, Urgent"
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/30"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-bold text-gray-700 mb-1">
+                    {langKey === "en" ? "Description *" : "Descripción *"}
+                  </label>
+                  <textarea
+                    required
+                    rows={3}
+                    value={newJob.description}
+                    onChange={(e) => setNewJob({ ...newJob, description: e.target.value })}
+                    placeholder={langKey === "en" ? "Describe job scope, schedule, and operator requirements..." : "Describe el alcance del trabajo, horario y requisitos..."}
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/30"
+                  />
+                </div>
+
+                <div className="sm:col-span-2 flex items-center gap-6 pt-1">
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={newJob.urgent}
+                      onChange={(e) => setNewJob({ ...newJob, urgent: e.target.checked })}
+                      className="rounded border-gray-300 text-red-600 focus:ring-red-500"
+                    />
+                    {langKey === "en" ? "Mark as Urgent" : "Marcar como Urgente"}
+                  </label>
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={newJob.rtk}
+                      onChange={(e) => setNewJob({ ...newJob, rtk: e.target.checked })}
+                      className="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                    />
+                    {langKey === "en" ? "RTK Required" : "Requiere RTK"}
+                  </label>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => setCreateOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-gray-300 text-xs font-bold text-gray-700 hover:bg-gray-50"
+                >
+                  {langKey === "en" ? "Cancel" : "Cancelar"}
+                </button>
+                <button
+                  type="submit"
+                  disabled={creatingJob}
+                  className="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white text-xs font-bold transition-all"
+                >
+                  {creatingJob
+                    ? langKey === "en"
+                      ? "Creating..."
+                      : "Creando..."
+                    : langKey === "en"
+                    ? "Publish Job"
+                    : "Publicar Trabajo"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

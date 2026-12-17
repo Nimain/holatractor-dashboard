@@ -1,15 +1,39 @@
 import { NextRequest, NextResponse } from "next/server";
 import pool from "@/utils/Database/db";
 import axios from "axios";
+import { randomUUID } from "crypto";
+import { getFastApiAuthHeaders } from "@/utils/auth/serverAuth";
 
 export const dynamic = "force-dynamic";
 
-async function callFastApi(method: "GET" | "PATCH" | "DELETE", endpoint: string, data?: any) {
-  const urls = [
-    // "http://127.0.0.1:8000", // "http://localhost:8000" commented for future use
-    "https://tractorai.sinsignal.com",
-    process.env.NEXT_PUBLIC_TRACTOR_AI_URL,
-  ].filter(Boolean) as string[];
+function getFastApiUrls(): string[] {
+  const isProd = process.env.NODE_ENV === "production";
+  return Array.from(
+    new Set(
+      [
+        (process.env.NEXT_PUBLIC_TRACTOR_AI_URL || "").replace(/\/$/, ""),
+        (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, ""),
+        ...(!isProd ? ["http://localhost:8000"] : []),
+        "https://tractorai.sinsignal.com",
+      ].filter((url) => {
+        if (!url) return false;
+        if (isProd && (url.includes("localhost") || url.includes("127.0.0.1"))) {
+          return false;
+        }
+        return true;
+      })
+    )
+  );
+}
+
+async function callFastApi(
+  method: "GET" | "POST" | "PATCH" | "DELETE",
+  endpoint: string,
+  data?: any,
+  headers?: Record<string, string>,
+  timeout = 8000
+) {
+  const urls = getFastApiUrls();
 
   for (const baseUrl of urls) {
     try {
@@ -17,7 +41,8 @@ async function callFastApi(method: "GET" | "PATCH" | "DELETE", endpoint: string,
         method,
         url: `${baseUrl}${endpoint}`,
         data,
-        timeout: 2500,
+        headers,
+        timeout,
       });
       if (res.data) return res.data;
     } catch {
@@ -183,6 +208,180 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     console.error("[API /api/jobs GET Error]:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}
+
+// ── POST: Create a new job posting (Admin via FastAPI, with DB fallback) ──────
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+
+    const operation = String(body.operation || "").trim();
+    const machinery = String(body.machinery || "").trim();
+    const crop = String(body.crop || "").trim();
+    const locationName = String(body.location_name || "").trim();
+    const description = String(body.description || "").trim();
+
+    if (!operation || !machinery || !crop || !locationName || !description) {
+      return NextResponse.json(
+        {
+          error:
+            "Missing required fields: operation, machinery, crop, location_name, and description are required.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const tags = Array.isArray(body.tags)
+      ? body.tags.map((t: any) => String(t).trim()).filter(Boolean)
+      : typeof body.tags === "string"
+      ? body.tags
+          .split(",")
+          .map((t: string) => t.trim())
+          .filter(Boolean)
+      : [];
+
+    const payload = {
+      heading: String(body.heading || "").trim() || `${operation} - ${machinery}`,
+      operation,
+      operation_en: body.operation_en ? String(body.operation_en).trim() : null,
+      machinery,
+      machinery_specs: String(body.machinery_specs || machinery).trim(),
+      machinery_specs_en: body.machinery_specs_en
+        ? String(body.machinery_specs_en).trim()
+        : null,
+      category: String(body.category || "tillage").trim().toLowerCase(),
+      crop,
+      crop_en: body.crop_en ? String(body.crop_en).trim() : null,
+      hectares: Number(body.hectares) || 0,
+      location_name: locationName,
+      location_name_en: body.location_name_en
+        ? String(body.location_name_en).trim()
+        : null,
+      latitude:
+        body.latitude !== undefined && body.latitude !== "" && body.latitude !== null
+          ? Number(body.latitude)
+          : null,
+      longitude:
+        body.longitude !== undefined && body.longitude !== "" && body.longitude !== null
+          ? Number(body.longitude)
+          : null,
+      description,
+      description_en: body.description_en ? String(body.description_en).trim() : null,
+      budget_type: String(body.budget_type || "Precio Fijo por Labor").trim(),
+      budget_type_en: body.budget_type_en
+        ? String(body.budget_type_en).trim()
+        : "Fixed Price per Operation",
+      experience_level: String(
+        body.experience_level || "Experto (3+ años con Piloto Automático)"
+      ).trim(),
+      experience_level_en: body.experience_level_en
+        ? String(body.experience_level_en).trim()
+        : "Expert (3+ years with Autopilot)",
+      rate_per_job: Number(body.rate_per_job) || 0,
+      rate_per_hour: Number(body.rate_per_hour) || 0,
+      rate_per_month: Number(body.rate_per_month) || 0,
+      currency: String(body.currency || "USD").trim(),
+      currency_symbol: String(body.currency_symbol || "$").trim(),
+      urgent: Boolean(body.urgent),
+      rtk: Boolean(body.rtk),
+      tags,
+      tags_en: Array.isArray(body.tags_en) ? body.tags_en : [],
+    };
+
+    const headers = getFastApiAuthHeaders(request);
+
+    // 1. Try FastAPI admin/owner job creation endpoints
+    const fastApiEndpoints = ["/jobs", "/jobs/create", "/owner/jobs"];
+    for (const ep of fastApiEndpoints) {
+      const fastApiRes = await callFastApi("POST", ep, payload, headers, 12000);
+      if (fastApiRes) {
+        return NextResponse.json(
+          {
+            success: true,
+            message: fastApiRes.message || "Job created successfully",
+            data: fastApiRes.data || fastApiRes,
+            source: "fastapi",
+          },
+          { status: 201 }
+        );
+      }
+    }
+
+    // 2. Fallback: insert directly into operator_jobs if FastAPI is unreachable
+    const jobId = `job_${randomUUID().slice(0, 12)}`;
+    const storeId = String(body.store_id || "admin_hub");
+    const storeName = String(body.store_name || "HolaTractor Admin Hub");
+
+    await pool.query(
+      `
+      INSERT INTO operator_jobs (
+        id, store_id, store_name, heading, operation, operation_en,
+        machinery, machinery_specs, machinery_specs_en, category,
+        crop, crop_en, hectares, rate_per_hour, rate_per_job, rate_per_month,
+        location_name, location_name_en, latitude, longitude,
+        description, description_en, budget_type, budget_type_en,
+        experience_level, experience_level_en, urgent, rtk,
+        tags, tags_en, is_active, status, created_at
+      ) VALUES (
+        $1, $2, $3, $4, $5, $6,
+        $7, $8, $9, $10,
+        $11, $12, $13, $14, $15, $16,
+        $17, $18, $19, $20,
+        $21, $22, $23, $24,
+        $25, $26, $27, $28,
+        $29, $30, TRUE, 'active', NOW()
+      )
+      `,
+      [
+        jobId,
+        storeId,
+        storeName,
+        payload.heading,
+        payload.operation,
+        payload.operation_en,
+        payload.machinery,
+        payload.machinery_specs,
+        payload.machinery_specs_en,
+        payload.category,
+        payload.crop,
+        payload.crop_en,
+        payload.hectares,
+        payload.rate_per_hour,
+        payload.rate_per_job,
+        payload.rate_per_month,
+        payload.location_name,
+        payload.location_name_en,
+        payload.latitude,
+        payload.longitude,
+        payload.description,
+        payload.description_en,
+        payload.budget_type,
+        payload.budget_type_en,
+        payload.experience_level,
+        payload.experience_level_en,
+        payload.urgent,
+        payload.rtk,
+        JSON.stringify(payload.tags),
+        JSON.stringify(payload.tags_en),
+      ]
+    );
+
+    return NextResponse.json(
+      {
+        success: true,
+        message: "Job created successfully",
+        data: { id: jobId, store_id: storeId, store_name: storeName, ...payload },
+        source: "db",
+      },
+      { status: 201 }
+    );
+  } catch (error: any) {
+    console.error("[API /api/jobs POST Error]:", error);
+    return NextResponse.json(
+      { error: error?.message || "Failed to create job posting" },
+      { status: 500 }
+    );
   }
 }
 

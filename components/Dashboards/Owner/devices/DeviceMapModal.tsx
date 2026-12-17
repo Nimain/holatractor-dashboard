@@ -327,9 +327,14 @@ export function DeviceMapModal({
 
     const existingScript = document.getElementById("google-maps-script")
     if (existingScript) {
-      existingScript.addEventListener("load", () => setGoogleMapsLoaded(true))
-      existingScript.addEventListener("error", () => setGoogleMapsError(true))
-      return
+      const handleLoad = () => setGoogleMapsLoaded(true)
+      const handleError = () => setGoogleMapsError(true)
+      existingScript.addEventListener("load", handleLoad, { once: true })
+      existingScript.addEventListener("error", handleError, { once: true })
+      return () => {
+        existingScript.removeEventListener("load", handleLoad)
+        existingScript.removeEventListener("error", handleError)
+      }
     }
 
     const script = document.createElement("script")

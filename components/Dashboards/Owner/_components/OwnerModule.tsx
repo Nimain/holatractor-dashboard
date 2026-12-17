@@ -17,9 +17,7 @@ import { getAuthUserId } from "@/utils/auth/clientAuth"
 import RequestOperators from './RequestOperators'
 import PaymentMethods from './BankAccountSelect'
 import PaymentReview from './PaymentProofAction'
-import io from 'socket.io-client';
-
-const socket = io(NestJsBaseURL);
+import { acquireSocket, releaseSocket } from '@/utils/socket/socketManager';
 
 const OwnerModule = () => {
 
@@ -154,20 +152,35 @@ const OwnerModule = () => {
       })
   }
 
-  useEffect(()=>{
-    // Listen for booking updates
-    socket.on('bookingUpdate', (data:Booking) => {
-      renderInstance.get(`/booking/${slug}/bookings`)
-      .then((res) => {
-        setGetBookingsOfAStore(res.data)
-        setfilteredPaymentBookings(res.data.filter((request: Booking) => (Array.isArray(request?.payment) && request.payment.length >= 1)))
-      })
-    });
+  useEffect(() => {
+    if (!slug) return;
+    let isMounted = true;
+    const socket = acquireSocket(NestJsBaseURL);
 
-    // return () => {
-    //   socket.off('bookingUpdate');
-    // };
-  },[])
+    const handleBookingUpdate = (_data: Booking) => {
+      renderInstance
+        .get(`/booking/${slug}/bookings`)
+        .then((res) => {
+          if (!isMounted) return;
+          setGetBookingsOfAStore(res.data);
+          setfilteredPaymentBookings(
+            res.data.filter(
+              (request: Booking) =>
+                Array.isArray(request?.payment) && request.payment.length >= 1
+            )
+          );
+        })
+        .catch(() => {});
+    };
+
+    socket.on('bookingUpdate', handleBookingUpdate);
+
+    return () => {
+      isMounted = false;
+      socket.off('bookingUpdate', handleBookingUpdate);
+      releaseSocket(NestJsBaseURL);
+    };
+  }, [slug]);
 
   useEffect(() => {
     if (slug) {

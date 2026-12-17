@@ -126,6 +126,7 @@ const LogsSection = () => {
   useEffect(() => {
     if (!autoRefresh) return;
     const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
       fetchLogs(true);
     }, 10000);
     return () => clearInterval(interval);

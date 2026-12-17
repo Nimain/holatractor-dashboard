@@ -129,6 +129,7 @@ const Dashboard = () => {
 
     // Set up auto-refresh every 60 seconds
     const refreshInterval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return
       fetchChartUserCounts()
     }, 60000)
 
